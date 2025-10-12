@@ -193,7 +193,34 @@ export default function ChandasChatbot() {
 
       // Handle explanation
       if (data.explanation) {
-        formattedResponse += `Explanation:\n${data.explanation}\n\n`;
+        let cleanExplanation = data.explanation;
+        
+        // If explanation is an object, convert it to a readable paragraph
+        if (typeof data.explanation === 'object' && data.explanation !== null) {
+          cleanExplanation = Object.entries(data.explanation)
+            .map(([key, value]) => {
+              if (typeof value === 'string') {
+                return value;
+              } else if (typeof value === 'object') {
+                return JSON.stringify(value);
+              }
+              return String(value);
+            })
+            .join(' ')
+            .replace(/\*\*/g, '') // Remove markdown bold markers
+            .replace(/\n+/g, ' ') // Replace newlines with spaces
+            .replace(/\s+/g, ' ') // Replace multiple spaces with single space
+            .trim();
+        } else {
+          // If it's a string, clean it up
+          cleanExplanation = String(data.explanation)
+            .replace(/\*\*/g, '')
+            .replace(/\n+/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+        }
+        
+        formattedResponse += `Explanation:\n${cleanExplanation}\n\n`;
       }
 
       // Handle warnings
