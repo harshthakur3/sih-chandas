@@ -1,11 +1,20 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Send, Sparkles, BookOpen, Loader2 } from 'lucide-react';
+import { Send, Loader2 } from 'lucide-react';
 
 interface Message {
   id: string;
   type: 'user' | 'bot';
   content: string;
   timestamp: Date;
+}
+
+interface AnalysisResponse {
+  original_input?: string;
+  canonical?: string;
+  syllables?: string[];
+  tags?: string[];
+  meter?: string;
+  [key: string]: any;
 }
 
 export default function ChandasChatbot() {
@@ -20,8 +29,6 @@ export default function ChandasChatbot() {
   ]);
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
-  const [geminiKey, setGeminiKey] = useState('');
-  const [showKeyModal, setShowKeyModal] = useState(false);
   const [navExpanded, setNavExpanded] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -107,34 +114,98 @@ export default function ChandasChatbot() {
     };
   }, []);
 
-  const analyzeWithGemini = async (shloka: string) => {
-    // This is where you'll integrate Gemini API
-    // For now, returning a mock response
+  const analyzeWithBackend = async (shloka: string): Promise<string> => {
+    try {
+      const response = await fetch('http://localhost:8000/analyze', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ shloka }),
+      });
 
-    if (!geminiKey) {
-      return {
-        sanskrit: 'कृपया जेमिनी कुञ्जिकां प्रविशतु।',
-        english: 'Please configure your Gemini API key first.',
-        pattern: 'N/A',
-        chandas: 'N/A',
-        explanation: 'API key not configured'
-      };
+      if (!response.ok) {
+        throw new Error(`API Error: ${response.status}`);
+      }
+
+      const data: AnalysisResponse = await response.json();
+      
+      // Log the response to console
+      console.log('Backend Response:', data);
+
+      // Format the response beautifully
+      let formattedResponse = '📿 विश्लेषणम् (Analysis)\n\n';
+
+      // Handle original input
+      if (data.original_input) {
+        formattedResponse += `Original Input:\n${data.original_input}\n\n`;
+      }
+
+      // Handle clean canonical text
+      if (data.clean_canonical) {
+        formattedResponse += `Clean Canonical Form:\n${data.clean_canonical}\n\n`;
+      }
+
+      // Handle syllables - check if it's an object or array
+      if (data.syllables) {
+        if (Array.isArray(data.syllables)) {
+          formattedResponse += `Syllables:\n${data.syllables.join(' · ')}\n\n`;
+        } else if (typeof data.syllables === 'object') {
+          // Handle syllables as object with padas
+          const syllableText = Object.entries(data.syllables)
+            .map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(' · ') : value}`)
+            .join('\n');
+          formattedResponse += `Syllables:\n${syllableText}\n\n`;
+        }
+      }
+
+      // Handle pattern_binary
+      if (data.pattern_binary) {
+        formattedResponse += `Pattern (Binary):\n${data.pattern_binary}\n\n`;
+      }
+
+      // Handle pattern_pretty (Guru-Laghu)
+      if (data.pattern_pretty) {
+        formattedResponse += `Pattern (Guru-Laghu):\n${data.pattern_pretty}\n\n`;
+      }
+
+      // Handle chandas (meter) information
+      if (data.chandas) {
+        if (Array.isArray(data.chandas) && data.chandas.length > 0) {
+          formattedResponse += `छन्दः (Chandas/Meter):\n${data.chandas.join(', ')}\n\n`;
+        } else if (typeof data.chandas === 'string') {
+          formattedResponse += `छन्दः (Chandas/Meter):\n${data.chandas}\n\n`;
+        } else if (typeof data.chandas === 'object') {
+          // Handle chandas as object
+          if (data.chandas.exact_matches && Array.isArray(data.chandas.exact_matches)) {
+            formattedResponse += `छन्दः (Chandas/Meter):\n${data.chandas.exact_matches.join(', ') || 'Unknown'}\n\n`;
+          }
+          if (data.chandas.pattern) {
+            formattedResponse += `Pattern: ${data.chandas.pattern}\n\n`;
+          }
+        }
+      }
+
+      // Handle chanda_category
+      if (data.chanda_category) {
+        formattedResponse += `Chandas Category:\n${data.chanda_category}\n\n`;
+      }
+
+      // Handle explanation
+      if (data.explanation) {
+        formattedResponse += `Explanation:\n${data.explanation}\n\n`;
+      }
+
+      // Handle warnings
+      if (data.warning) {
+        formattedResponse += `⚠️ Note:\n${data.warning}\n\n`;
+      }
+
+      return formattedResponse;
+    } catch (error) {
+      console.error('Backend analysis error:', error);
+      throw error;
     }
-
-    // TODO: Replace with actual Gemini API call
-
-    // Mock response for now
-    return new Promise<any>(resolve => {
-      setTimeout(() => {
-        resolve({
-          sanskrit: 'अयं श्लोकः अनुष्टुप् छन्दसि लिखितः अस्ति। प्रत्येकं पादे अष्टौ अक्षराणि सन्ति।',
-          english: 'This shloka is written in Anushtup meter. Each pada (quarter) contains 8 syllables.',
-          pattern: 'G-L-G-G | L-G-L-G',
-          chandas: 'Anushtup (अनुष्टुप्)',
-          explanation: 'The Anushtup meter is the most common meter in Sanskrit literature, especially in epics like Mahabharata and Ramayana.'
-        });
-      }, 800);
-    });
   };
 
   const sendMessage = async () => {
@@ -152,20 +223,12 @@ export default function ChandasChatbot() {
     setIsTyping(true);
 
     try {
-      const analysis = await analyzeWithGemini(input);
-
-      // Plain text response (no markdown markers like **)
-      const botResponse = `📿 विश्लेषणम् (Analysis)\n\n` +
-        `संस्कृतम् (Sanskrit): ${analysis.sanskrit}\n\n` +
-        `English: ${analysis.english}\n\n` +
-        `छन्दः (Chandas): ${analysis.chandas}\n` +
-        `Pattern: ${analysis.pattern}\n\n` +
-        `Explanation: ${analysis.explanation}`;
+      const analysisResult = await analyzeWithBackend(input);
 
       const botMessage: Message = {
         id: (Date.now() + 1).toString(),
         type: 'bot',
-        content: botResponse,
+        content: analysisResult,
         timestamp: new Date()
       };
 
@@ -174,7 +237,7 @@ export default function ChandasChatbot() {
       const errorMessage: Message = {
         id: (Date.now() + 1).toString(),
         type: 'bot',
-        content: '⚠️ क्षम्यताम् (Sorry)! There was an error analyzing the shloka. Please try again.',
+        content: '⚠️ क्षम्यताम् (Sorry)! There was an error analyzing the shloka. Please ensure the backend server is running on http://localhost:8000 and try again.',
         timestamp: new Date()
       };
       setMessages(prev => [...prev, errorMessage]);
@@ -236,14 +299,6 @@ export default function ChandasChatbot() {
               </button>
 
               <button
-                onClick={() => setShowKeyModal(true)}
-                className="px-4 py-2 bg-purple-600/30 hover:bg-purple-600/50 rounded-lg border border-purple-400/30 transition-all duration-300 flex items-center space-x-2"
-              >
-                <Sparkles className="w-4 h-4" />
-                <span className="text-sm">API Key</span>
-              </button>
-
-              <button
                 onClick={clearChat}
                 className="px-4 py-2 bg-white/5 hover:bg-white/10 rounded-lg border border-purple-400/20 transition-all duration-300 text-sm"
               >
@@ -264,10 +319,10 @@ export default function ChandasChatbot() {
             </button>
 
             <nav className="space-y-6 text-center">
-              <a className="text-4xl font-semibold block">Home</a>
-              <a className="text-4xl font-semibold block">Analyze Shloka</a>
-              <a className="text-4xl font-semibold block">Settings</a>
-              <a className="text-4xl font-semibold block">About</a>
+              <a className="text-4xl font-semibold block cursor-pointer hover:text-purple-300 transition-colors">Home</a>
+              <a className="text-4xl font-semibold block cursor-pointer hover:text-purple-300 transition-colors">Analyze Shloka</a>
+              <a className="text-4xl font-semibold block cursor-pointer hover:text-purple-300 transition-colors">Settings</a>
+              <a className="text-4xl font-semibold block cursor-pointer hover:text-purple-300 transition-colors">About</a>
             </nav>
 
             <p className="mt-12 text-sm text-purple-300/70">Press Esc or click Close to return to chat.</p>
@@ -353,51 +408,11 @@ export default function ChandasChatbot() {
               )}
             </button>
           </div>
+          <p className="text-xs text-purple-300/50 mt-2 text-center">
+            Connected to backend at http://localhost:8000
+          </p>
         </div>
       </div>
-
-      {/* API Key Modal */}
-      {showKeyModal && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-gradient-to-br from-purple-900 to-indigo-900 rounded-2xl p-6 max-w-md w-full border border-purple-500/30 shadow-2xl">
-            <h3 className="text-xl font-bold mb-4 flex items-center space-x-2">
-              <Sparkles className="w-6 h-6 text-purple-400" />
-              <span>Configure Gemini API Key</span>
-            </h3>
-            <p className="text-purple-200 text-sm mb-4">
-              Enter your Google Gemini API key to enable AI-powered shloka analysis.
-            </p>
-            <input
-              type="password"
-              value={geminiKey}
-              onChange={(e) => setGeminiKey(e.target.value)}
-              placeholder="Enter your Gemini API key..."
-              className="w-full bg-white/5 border border-purple-500/30 rounded-lg px-4 py-3 text-white placeholder-purple-300/50 focus:outline-none focus:ring-2 focus:ring-purple-500/50 mb-4"
-            />
-            <div className="flex space-x-3">
-              <button
-                onClick={() => setShowKeyModal(false)}
-                className="flex-1 px-4 py-2 bg-white/5 hover:bg-white/10 rounded-lg border border-purple-500/30 transition-all duration-300"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => {
-                  setShowKeyModal(false);
-                  // Save key to state (in production, you'd want to store this securely)
-                }}
-                className="flex-1 px-4 py-2 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 rounded-lg transition-all duration-300 shadow-lg"
-              >
-                Save Key
-              </button>
-            </div>
-            <p className="text-purple-300/60 text-xs mt-3">
-              <BookOpen className="w-3 h-3 inline mr-1" />
-              Get your API key from <a href="https://makersuite.google.com/app/apikey" target="_blank" rel="noopener noreferrer" className="underline hover:text-purple-200">Google AI Studio</a>
-            </p>
-          </div>
-        </div>
-      )}
 
       <style dangerouslySetInnerHTML={{__html: `
         @keyframes fadeIn {
