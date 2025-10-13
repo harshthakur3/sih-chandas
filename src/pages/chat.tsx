@@ -9,11 +9,14 @@ interface Message {
 }
 
 interface AnalysisResponse {
-  original_input?: string;
-  canonical?: string;
-  syllables?: string[];
-  tags?: string[];
-  meter?: string;
+  pattern_pretty?: string;
+  chanda_category?: string;
+  explanation?: {
+    meaning?: string;
+    context?: string;
+    mathematics_connection?: string;
+    source?: string;
+  };
   [key: string]: any;
 }
 
@@ -133,99 +136,51 @@ export default function ChandasChatbot() {
       // Log the response to console
       console.log('Backend Response:', data);
 
-      // Format the response beautifully
-      let formattedResponse = '📿 विश्लेषणम् (Analysis)\n\n';
+      // Format response exactly like the HTML version
+      let formattedResponse = '';
 
-      // Handle original input
-      if (data.original_input) {
-        formattedResponse += `Original Input:\n${data.original_input}\n\n`;
-      }
+      // Meter Pattern (pattern_pretty)
+      formattedResponse += `Meter Pattern: ${data.pattern_pretty || 'N/A'}\n\n`;
 
-      // Handle clean canonical text
-      if (data.clean_canonical) {
-        formattedResponse += `Clean Canonical Form:\n${data.clean_canonical}\n\n`;
-      }
+      // Chandas (chanda_category)
+      formattedResponse += `Chandas: ${data.chanda_category || 'Unknown'}\n\n`;
 
-      // Handle syllables - check if it's an object or array
-      if (data.syllables) {
-        if (Array.isArray(data.syllables)) {
-          formattedResponse += `Syllables:\n${data.syllables.join(' · ')}\n\n`;
-        } else if (typeof data.syllables === 'object') {
-          // Handle syllables as object with padas
-          const syllableText = Object.entries(data.syllables)
-            .map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(' · ') : value}`)
-            .join('\n');
-          formattedResponse += `Syllables:\n${syllableText}\n\n`;
-        }
-      }
-
-      // Handle pattern_binary
-      if (data.pattern_binary) {
-        formattedResponse += `Pattern (Binary):\n${data.pattern_binary}\n\n`;
-      }
-
-      // Handle pattern_pretty (Guru-Laghu)
-      if (data.pattern_pretty) {
-        formattedResponse += `Pattern (Guru-Laghu):\n${data.pattern_pretty}\n\n`;
-      }
-
-      // Handle chandas (meter) information
-      if (data.chandas) {
-        if (Array.isArray(data.chandas) && data.chandas.length > 0) {
-          formattedResponse += `छन्दः (Chandas/Meter):\n${data.chandas.join(', ')}\n\n`;
-        } else if (typeof data.chandas === 'string') {
-          formattedResponse += `छन्दः (Chandas/Meter):\n${data.chandas}\n\n`;
-        } else if (typeof data.chandas === 'object') {
-          // Handle chandas as object
-          if (data.chandas.exact_matches && Array.isArray(data.chandas.exact_matches)) {
-            formattedResponse += `छन्दः (Chandas/Meter):\n${data.chandas.exact_matches.join(', ') || 'Unknown'}\n\n`;
-          }
-          if (data.chandas.pattern) {
-            formattedResponse += `Pattern: ${data.chandas.pattern}\n\n`;
-          }
-        }
-      }
-
-      // Handle chanda_category
-      if (data.chanda_category) {
-        formattedResponse += `Chandas Category:\n${data.chanda_category}\n\n`;
-      }
-
-      // Handle explanation
+      // Explanation object handling
       if (data.explanation) {
-        let cleanExplanation = data.explanation;
-        
-        // If explanation is an object, convert it to a readable paragraph
-        if (typeof data.explanation === 'object' && data.explanation !== null) {
-          cleanExplanation = Object.entries(data.explanation)
-            .map(([key, value]) => {
-              if (typeof value === 'string') {
-                return value;
-              } else if (typeof value === 'object') {
-                return JSON.stringify(value);
-              }
-              return String(value);
-            })
-            .join(' ')
-            .replace(/\*\*/g, '') // Remove markdown bold markers
-            .replace(/\n+/g, ' ') // Replace newlines with spaces
-            .replace(/\s+/g, ' ') // Replace multiple spaces with single space
-            .trim();
-        } else {
-          // If it's a string, clean it up
-          cleanExplanation = String(data.explanation)
-            .replace(/\*\*/g, '')
-            .replace(/\n+/g, ' ')
-            .replace(/\s+/g, ' ')
-            .trim();
-        }
-        
-        formattedResponse += `Explanation:\n${cleanExplanation}\n\n`;
-      }
+        const explanation = data.explanation;
 
-      // Handle warnings
-      if (data.warning) {
-        formattedResponse += `⚠️ Note:\n${data.warning}\n\n`;
+        // Meaning
+        if (explanation.meaning) {
+          formattedResponse += `Meaning: ${explanation.meaning}\n\n`;
+        } else {
+          formattedResponse += `Meaning: Not available\n\n`;
+        }
+
+        // Context
+        if (explanation.context) {
+          formattedResponse += `Context: ${explanation.context}\n\n`;
+        } else {
+          formattedResponse += `Context: Not available\n\n`;
+        }
+
+        // Math Connection
+        if (explanation.mathematics_connection) {
+          formattedResponse += `Math Connection: ${explanation.mathematics_connection}\n\n`;
+        } else {
+          formattedResponse += `Math Connection: Not available\n\n`;
+        }
+
+        // Source
+        if (explanation.source) {
+          formattedResponse += `Source: ${explanation.source}`;
+        } else {
+          formattedResponse += `Source: Not available`;
+        }
+      } else {
+        formattedResponse += `Meaning: Not available\n\n`;
+        formattedResponse += `Context: Not available\n\n`;
+        formattedResponse += `Math Connection: Not available\n\n`;
+        formattedResponse += `Source: Not available`;
       }
 
       return formattedResponse;
