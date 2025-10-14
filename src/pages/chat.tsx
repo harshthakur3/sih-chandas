@@ -136,14 +136,25 @@ export default function ChandasChatbot() {
       // Log the response to console
       console.log('Backend Response:', data);
 
+      // Helper function to clean markdown formatting
+      const cleanMarkdown = (text: string): string => {
+        return text
+          .replace(/\*\*/g, '')  // Remove bold markers
+          .replace(/\*/g, '')    // Remove italic markers
+          .replace(/_/g, '')     // Remove underscores
+          .trim();
+      };
+
       // Format response exactly like the HTML version
       let formattedResponse = '';
 
       // Meter Pattern (pattern_pretty)
-      formattedResponse += `Meter Pattern: ${data.pattern_pretty || 'N/A'}\n\n`;
+      const patternPretty = data.pattern_pretty ? cleanMarkdown(data.pattern_pretty) : 'N/A';
+      formattedResponse += `Meter Pattern: ${patternPretty}\n\n`;
 
       // Chandas (chanda_category)
-      formattedResponse += `Chandas: ${data.chanda_category || 'Unknown'}\n\n`;
+      const chandaCategory = data.chanda_category ? cleanMarkdown(data.chanda_category) : 'Unknown';
+      formattedResponse += `Chandas: ${chandaCategory}\n\n`;
 
       // Explanation object handling
       if (data.explanation) {
@@ -151,28 +162,28 @@ export default function ChandasChatbot() {
 
         // Meaning
         if (explanation.meaning) {
-          formattedResponse += `Meaning: ${explanation.meaning}\n\n`;
+          formattedResponse += `Meaning: ${cleanMarkdown(explanation.meaning)}\n\n`;
         } else {
           formattedResponse += `Meaning: Not available\n\n`;
         }
 
         // Context
         if (explanation.context) {
-          formattedResponse += `Context: ${explanation.context}\n\n`;
+          formattedResponse += `Context: ${cleanMarkdown(explanation.context)}\n\n`;
         } else {
           formattedResponse += `Context: Not available\n\n`;
         }
 
         // Math Connection
         if (explanation.mathematics_connection) {
-          formattedResponse += `Math Connection: ${explanation.mathematics_connection}\n\n`;
+          formattedResponse += `Math Connection: ${cleanMarkdown(explanation.mathematics_connection)}\n\n`;
         } else {
           formattedResponse += `Math Connection: Not available\n\n`;
         }
 
         // Source
         if (explanation.source) {
-          formattedResponse += `Source: ${explanation.source}`;
+          formattedResponse += `Source: ${cleanMarkdown(explanation.source)}`;
         } else {
           formattedResponse += `Source: Not available`;
         }
