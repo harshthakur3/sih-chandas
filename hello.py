@@ -1,0 +1,5 @@
+print(hi
+
+
+def func(int a, int b) 
+      return a + b
